@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Cafe Billing</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 20px;
+        }
+        .main-box {
+            max-width: 850px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .left-side, .right-side {
+            flex: 1;
+            min-width: 300px;
+        }
+        h2 {
+            margin-top: 0;
+            color: #333;
+            border-bottom: 2px solid #ff6b35;
+            padding-bottom: 5px;
+        }
+        .input-group {
+            margin-bottom: 12px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 4px;
+            font-size: 14px;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .menu-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .menu-item input {
+            width: 60px;
+            text-align: center;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: #ff6b35;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #e55a2b;
+        }
+        .reset-btn {
+            background-color: #555;
+        }
+        .receipt-box {
+            background: #fffdf7;
+            border: 1px dashed #333;
+            padding: 15px;
+            font-family: monospace;
+            font-size: 14px;
+            min-height: 320px;
+        }
+        .row {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+        }
+        .bold {
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-box">
+    <!-- Left Side: Inputs & Menu -->
+    <div class="left-side">
+        <h2>Cafe Order Portal</h2>
+        
+        <div class="input-group">
+            <label>Customer Name:</label>
+            <input type="text" id="cname" placeholder="Enter name">
+        </div>
+
+        <div class="input-group">
+            <label>Table Number (1-20):</label>
+            <input type="number" id="tno" min="1" max="20" value="1">
+        </div>
+
+        <label>Select Items & Quantity:</label>
+        <div id="menuList"></div>
+
+        <div class="input-group" style="margin-top: 12px;">
+            <label>Promo Code (Optional - Try CAFE10):</label>
+            <input type="text" id="promo" placeholder="Enter code">
+        </div>
+
+        <div class="input-group">
+            <label>Payment Mode:</label>
+            <select id="payMode" onchange="toggleCash()">
+                <option value="1">UPI</option>
+                <option value="2">Card</option>
+                <option value="3">Cash</option>
+            </select>
+        </div>
+
+        <div class="input-group" id="cashBox" style="display:none;">
+            <label>Cash Given (Rs.):</label>
+            <input type="number" id="cashGiven" placeholder="Enter cash amount">
+        </div>
+
+        <button onclick="generateBill()">Generate Final Bill</button>
+        <button class="reset-btn" onclick="nextCustomer()">Next Customer</button>
+    </div>
+
+    <!-- Right Side: Receipt -->
+    <div class="right-side">
+        <h2>Generated Receipt</h2>
+        <div class="receipt-box" id="receipt">
+            <p style="text-align:center; color:#777;">Fill order details and click Generate Final Bill...</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Arrays (same as C program)
+    var items = ["Cold Coffee", "Paneer Sandwich", "Farmhouse Pizza", "White Sauce Pasta", "Choco Brownie"];
+    var rate = [150, 220, 450, 280, 180];
+
+    // Load menu using loop
+    var menuDiv = document.getElementById("menuList");
+    for (var i = 0; i < items.length; i++) {
+        menuDiv.innerHTML += 
+            '<div class="menu-item">' +
+                '<span>' + items[i] + ' (Rs. ' + rate[i] + ')</span>' +
+                '<input type="number" id="qty_' + i + '" value="0" min="0">' +
+            '</div>';
+    }
+
+    function toggleCash() {
+        var mode = document.getElementById("payMode").value;
+        if (mode == "3") {
+            document.getElementById("cashBox").style.display = "block";
+        } else {
+            document.getElementById("cashBox").style.display = "none";
+        }
+    }
+
+    // if-else ladder function
+    function getDiscount(total) {
+        if (total > 2000) {
+            return total * 0.15;
+        } else if (total >= 1000 && total <= 2000) {
+            return total * 0.10;
+        } else {
+            return 0;
+        }
+    }
+
+    // nested if-else function
+    function checkCoupon(amt, subTotal) {
+        var code = document.getElementById("promo").value.trim();
+        if (code != "") {
+            if (code == "CAFE10") {
+                if (subTotal >= 500) {
+                    return amt * 0.05;
+                } else {
+                    alert("Promo code sirf Rs. 500 se upar ke order par valid hai!");
+                    return 0;
+                }
+            } else {
+                alert("Invalid Promo Code!");
+                return 0;
+            }
+        }
+        return 0;
+    }
+
+    function generateBill() {
+        var cname = document.getElementById("cname").value.trim();
+        var tno = parseInt(document.getElementById("tno").value);
+
+        // validation
+        if (cname == "") {
+            alert("Customer ka naam daalo!");
+            return;
+        }
+        if (isNaN(tno) || tno < 1 || tno > 20) {
+            alert("Table number 1 se 20 ke beech hona chahiye!");
+            return;
+        }
+
+        var sub = 0;
+        var itemsHtml = "";
+
+        // loop for calculating subtotal
+        for (var i = 0; i < items.length; i++) {
+            var q = parseInt(document.getElementById("qty_" + i).value);
+            if (q < 0) {
+                alert("Quantity negative nahi ho sakti!");
+                return;
+            }
+            if (q > 0) {
+                var itemTotal = q * rate[i];
+                sub = sub + itemTotal;
+                itemsHtml += '<div class="row"><span>' + items[i] + ' x ' + q + '</span><span>Rs. ' + itemTotal.toFixed(2) + '</span></div>';
+            }
+        }
+
+        if (sub == 0) {
+            alert("Kam se kam 1 item select karo!");
+            return;
+        }
+
+        var d1 = getDiscount(sub);
+        var afterD1 = sub - d1;
+        var d2 = checkCoupon(afterD1, sub);
+        var totalDisc = d1 + d2;
+        var netAmt = sub - totalDisc;
+
+        var gst = netAmt * 0.05;
+        var finalAmt = netAmt + gst;
+
+        // switch statement for payment
+        var pay = parseInt(document.getElementById("payMode").value);
+        var payText = "";
+        var cashHtml = "";
+
+        switch (pay) {
+            case 1: payText = "UPI"; break;
+            case 2: payText = "Card"; break;
+            case 3: 
+                payText = "Cash"; 
+                var cash = parseFloat(document.getElementById("cashGiven").value);
+                if (isNaN(cash) || cash < finalAmt) {
+                    alert("Cash kam hai! Total bill Rs. " + finalAmt.toFixed(2) + " hai.");
+                    return;
+                }
+                var change = cash - finalAmt;
+                cashHtml = '<div class="row"><span>Cash Given:</span><span>Rs. ' + cash.toFixed(2) + '</span></div>' +
+                           '<div class="row"><span>Change Return:</span><span>Rs. ' + change.toFixed(2) + '</span></div>';
+                break;
+        }
+
+        // display bill
+        document.getElementById("receipt").innerHTML = 
+            '<div style="text-align:center;" class="bold">=== CAFE TAX INVOICE ===</div><br>' +
+            '<div><b>Customer:</b> ' + cname + '</div>' +
+            '<div><b>Table No:</b> ' + tno + '</div>' +
+            '<hr>' +
+            itemsHtml +
+            '<hr>' +
+            '<div class="row"><span>Subtotal:</span><span>Rs. ' + sub.toFixed(2) + '</span></div>' +
+            '<div class="row"><span>Total Savings:</span><span>-Rs. ' + totalDisc.toFixed(2) + '</span></div>' +
+            '<div class="row"><span>After Discount:</span><span>Rs. ' + netAmt.toFixed(2) + '</span></div>' +
+            '<div class="row"><span>GST (5%):</span><span>+Rs. ' + gst.toFixed(2) + '</span></div>' +
+            '<hr>' +
+            '<div class="row bold"><span>FINAL PAYABLE:</span><span>Rs. ' + finalAmt.toFixed(2) + '</span></div>' +
+            '<hr>' +
+            '<div class="row"><span>Payment Mode:</span><span>' + payText + '</span></div>' +
+            cashHtml +
+            '<br><div style="text-align:center;">Thank You! Visit Again.</div>';
+    }
+
+    // loop reset for next customer
+    function nextCustomer() {
+        document.getElementById("cname").value = "";
+        document.getElementById("tno").value = "1";
+        document.getElementById("promo").value = "";
+        document.getElementById("cashGiven").value = "";
+        for (var i = 0; i < items.length; i++) {
+            document.getElementById("qty_" + i).value = "0";
+        }
+        document.getElementById("receipt").innerHTML = '<p style="text-align:center; color:#777;">Ready for next customer...</p>';
+    }
+</script>
+
+</body>
+</html>
